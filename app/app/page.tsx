@@ -68,12 +68,10 @@ export default function Home() {
           <div className="band-head">
             <h2>Sniping barely pays when trades wait for a bell</h2>
             <p>
-              On short markets, bots win by seeing a price move just before the quotes catch up. It got bad enough that
-              Polymarket{" "}
-              <a href="https://www.financemagnates.com/cryptocurrency/polymarket-introduces-dynamic-fees-to-curb-latency-arbitrage-in-short-term-crypto-markets/">
-                added a fee to its 15-minute crypto markets
-              </a>{" "}
-              to blunt it. We didn&apos;t add a fee. We changed when trades happen.
+              On short markets, bots win by seeing a price move just before the quotes catch up. On Polymarket&apos;s
+              five and fifteen-minute crypto markets,{" "}
+              <a href="https://dune.com/blog/polymarket-fast-markets">bots take 55 to 62% of the volume</a>. Casual and
+              regular traders are 4 to 5%. We changed when trades happen, so speed has much less to win.
             </p>
           </div>
           <Snipers />

@@ -10,7 +10,9 @@ Live on Solana devnet with three markets: SOL, BTC and ETH. The program is [`F5n
 
 ## The problem
 
-On a short market, the price of a share is mostly a sum over the latest spot price. Whoever sees that price first can buy from whoever hasn't updated their quote yet. Makers lose that race over and over, so they quote wider or leave. Polymarket [added a taker fee to its 15-minute crypto markets](https://www.financemagnates.com/cryptocurrency/polymarket-introduces-dynamic-fees-to-curb-latency-arbitrage-in-short-term-crypto-markets/) to blunt it.
+On a short market, the price of a share is mostly a sum over the latest spot price. Whoever sees that price first can buy from whoever hasn't updated their quote yet. Makers lose that race over and over, so they quote wider or leave.
+
+It shows in who trades. On Polymarket's five and fifteen-minute crypto markets, [Dune counted](https://dune.com/blog/polymarket-fast-markets) bots at 55 to 62% of volume and casual and regular traders at 4 to 5%. Polymarket [now charges takers there](https://www.theblock.co/post/384461/polymarket-adds-taker-fees-to-15-minute-crypto-markets-to-fund-liquidity-rebates) and pays makers from the proceeds.
 
 Budish, Cramton and Shim [described a better fix in 2015](https://econpapers.repec.org/RePEc:oup:qjecon:v:130:y:2015:i:4:p:1547-1621): stop trading continuously and run frequent batch auctions instead. On a public blockchain that has a hole in it, because pending orders are visible and the batch time is known. Uncross closes it with a private book and a random bell.
 
