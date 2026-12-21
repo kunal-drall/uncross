@@ -11,6 +11,8 @@ use solana_sha256_hasher::hashv;
 
 /// The house stays out of a batch if its price is older than this.
 const HOUSE_MAX_AGE_MS: i64 = 3_000;
+/// How far apart the prices used to measure volatility are.
+const SAMPLE_MS: i64 = 5_000;
 /// A round is voided if no price arrives this long after it closes.
 const VOID_AFTER_SECS: i64 = 20;
 
@@ -64,12 +66,12 @@ impl Book {
     }
 
     fn observe(&mut self, tick: &Tick, params: &Params) {
-        // One sample a second is enough, and ignores the noise of single prints.
-        if tick.ms - self.sample_ms < 1_000 {
+        // One-second moves understate how far a price drifts in a minute, so sample more slowly.
+        if tick.ms - self.sample_ms < SAMPLE_MS {
             return;
         }
         // After a gap the old sample says nothing about current volatility.
-        if tick.ms - self.sample_ms < 10_000 {
+        if tick.ms - self.sample_ms < SAMPLE_MS * 4 {
             self.variance = pricing::update_variance(
                 self.variance,
                 self.sample,
@@ -105,6 +107,8 @@ pub fn advance(m: &mut Market, b: &mut Book, now: Now, tick: &Tick) -> Result<St
         }
         phase::OPEN => {
             if now.ts >= m.lock_ts {
+                // The lock is a moment everyone can see coming, so nothing may trade at it. A batch
+                // whose bell hasn't rung by now is handed back untouched.
                 clear(m, b, now, tick, true)?;
                 m.phase = phase::LOCKED;
                 return Ok(Step::Cleared);
@@ -167,21 +171,24 @@ fn start_batch(m: &mut Market, b: &mut Book, now: Now) {
     b.bell_slot = now.slot + bell_delay(&b.seed, m.round, m.batch, &m.params);
 }
 
-/// Rings the bell: opens every sealed order at once and trades them all at one price.
+/// Rings the bell: opens every sealed order at once and trades them all at one price. At the lock it
+/// only returns the orders, and publishes nothing about them but their number.
 fn clear(m: &mut Market, b: &mut Book, now: Now, tick: &Tick, at_lock: bool) -> Result<()> {
     m.depth_up = [0; 100];
     m.depth_down = [0; 100];
     let mut orders = 0u16;
     for e in b.entries.iter().filter(|e| e.order_qty > 0) {
-        let side = if e.order_side == UP { &mut m.depth_up } else { &mut m.depth_down };
-        side[e.order_limit as usize] += e.order_qty;
         orders += 1;
+        if !at_lock {
+            let side = if e.order_side == UP { &mut m.depth_up } else { &mut m.depth_down };
+            side[e.order_limit as usize] += e.order_qty;
+        }
     }
 
     let ms_left = m.close_ts * 1_000 - tick.ms;
     let fair = pricing::fair_cents(tick.price, m.strike, b.variance, ms_left);
     let quoting = now.ts * 1_000 - tick.ms <= HOUSE_MAX_AGE_MS;
-    let (house_up, house_down) = if quoting && orders > 0 {
+    let (house_up, house_down) = if quoting && orders > 0 && !at_lock {
         let house = HouseState {
             cash: b.house_cash,
             up: b.house_up,
@@ -489,6 +496,22 @@ mod tests {
     }
 
     #[test]
+    fn nothing_trades_at_the_lock_because_everyone_can_see_it_coming() {
+        let (mut m, mut b) = world();
+        advance(&mut m, &mut b, at(100, 1_000), &px(PX, 100)).unwrap();
+        order(&m, &mut b, 1, UP, 99, 10);
+        order(&m, &mut b, 2, DOWN, 99, 10);
+        let held = b.entries[0].lock;
+        // The lock arrives one slot before the bell would have.
+        let s = b.bell_slot - 1;
+        advance(&mut m, &mut b, at(154, s), &px(PX, 154)).unwrap();
+        assert_eq!(m.phase, phase::LOCKED);
+        assert_eq!((m.volume, m.tape[0].orders, m.tape[0].at_lock), (0, 2, 1));
+        assert_eq!((b.entries[0].credit, b.entries[0].lock, b.entries[0].up), (held, 0, 0));
+        assert!(m.depth_up.iter().chain(m.depth_down.iter()).all(|q| *q == 0), "unfilled limits stay private");
+    }
+
+    #[test]
     fn closing_a_position_needs_no_new_money() {
         let (mut m, mut b) = world();
         advance(&mut m, &mut b, at(100, 1_000), &px(PX, 100)).unwrap();
@@ -513,6 +536,8 @@ mod tests {
         let (mut m, mut b) = world();
         advance(&mut m, &mut b, at(100, 1_000), &px(PX, 100)).unwrap();
         order(&m, &mut b, 1, UP, 99, 10);
+        let s = b.bell_slot;
+        advance(&mut m, &mut b, at(103, s), &px(PX, 103)).unwrap();
         advance(&mut m, &mut b, at(154, 9_000), &px(PX, 154)).unwrap();
         assert_eq!(m.phase, phase::LOCKED);
         let (change, cost) = (b.entries[0].credit, b.entries[0].spent);

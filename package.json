@@ -20,6 +20,7 @@
     "@types/node": "^26.6.12",
     "bs58": "^6.0.0",
     "litesvm": "^1.6.4",
+    "playwright": "^1.66.1",
     "tweetnacl": "^1.0.3",
     "typescript": "^5.9.3"
   }

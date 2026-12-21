@@ -76,6 +76,10 @@ pub mod uncross {
         ix::seat::withdraw(ctx, amount)
     }
 
+    pub fn fund_market(ctx: Context<FundMarket>, house: u64, reserve: u64) -> Result<()> {
+        ix::admin::fund_market(ctx, house, reserve)
+    }
+
     pub fn claim(ctx: Context<Claim>, house: u64) -> Result<()> {
         ix::admin::claim(ctx, house)
     }

@@ -66,6 +66,7 @@ const ERRORS: Record<number, string> = {
 
 export function explain(error: unknown): string {
   const text = error instanceof Error ? error.message : JSON.stringify(error);
+  if (error instanceof Error && error.constructor.name === "Notice") return text;
   const code = /"Custom":\s*(\d+)/.exec(text)?.[1] ?? parseHex(/custom program error: 0x([0-9a-f]+)/i.exec(text)?.[1]);
   const known = code === undefined ? undefined : ERRORS[Number(code)];
   if (known) return known;

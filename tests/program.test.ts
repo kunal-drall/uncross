@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BorshCoder, type Idl } from "@coral-xyz/anchor";
+import { createAssociatedTokenAccountInstruction } from "@solana/spl-token";
 import { Keypair, SystemProgram } from "@solana/web3.js";
 import * as c from "../app/lib/uncross/constants.ts";
+import { fairCents, findCross } from "../app/lib/uncross/engine.ts";
 import * as ix from "../app/lib/uncross/instructions.ts";
 import { requiredLock, verifyBell } from "../app/lib/uncross/round.ts";
 import { FAUCET, HOUSE, ORACLE, PARAMS, RESERVE, World } from "./world.ts";
@@ -169,6 +171,31 @@ test("money can't be conjured: over-orders, early refills, forged randomness, fa
   assert.notEqual(w.fails([ix.claim(other.publicKey, w.mint.publicKey, wallet, 0, c.DOLLAR)], [other]), "succeeded");
 });
 
+test("the admin can add test money and take only fees and house money, and the books still balance", () => {
+  const w = new World();
+  w.seal();
+  const a = w.trader();
+  w.tick();
+  w.order(a, c.UP, 70, 40);
+  ringBell(w);
+  finishRound(w, w.price + 1_000_000);
+  w.sync(a);
+  const { fees } = w.book;
+  assert.ok(fees > 0);
+  const { publicKey: admin } = w.admin;
+  w.ok([ix.fundMarket(admin, w.mint.publicKey, 0, 10 * c.DOLLAR, 90 * c.DOLLAR)]);
+  assert.equal(w.book.reserve, RESERVE + 90 * c.DOLLAR);
+
+  w.ok([createAssociatedTokenAccountInstruction(admin, c.ataFor(w.mint.publicKey, admin), admin, w.mint.publicKey)]);
+  const wallet = c.ataFor(w.mint.publicKey, admin);
+  const house = w.book.houseCash;
+  assert.equal(w.fails([ix.claim(admin, w.mint.publicKey, wallet, 0, house + 1)]), Err.Balance);
+  w.ok([ix.claim(admin, w.mint.publicKey, wallet, 0, c.DOLLAR)]);
+  assert.equal(w.tokens(wallet), fees + c.DOLLAR);
+  const k = w.book;
+  assert.equal(k.houseCash + k.reserve + k.fees + w.seat(a).balance, w.vault);
+});
+
 test("an unsealed seat or book can't trade", () => {
   const w = new World();
   w.tick();
@@ -246,4 +273,27 @@ test("the hand-written decoders agree with Anchor's", () => {
   const { symbol: _s2, tape: ours, history: _h2, ...mine } = plain(w.market);
   assert.deepEqual(mine, theirs);
   assert.deepEqual(ours[0], tape[0]);
+});
+
+test("the page's copy of the engine gives the same prices as the program", () => {
+  const w = new World();
+  w.seal();
+  const traders = Array.from({ length: 12 }, () => w.trader());
+  w.tick();
+  const { strike, closeTs } = w.market;
+  let traded = 0;
+  for (let bell = 0; bell < 14; bell++) {
+    traders.forEach((k, i) => w.order(k, (i + bell) % 2 ? c.UP : c.DOWN, 20 + ((i * 13 + bell * 29) % 65), 1 + i * 3));
+    w.oracle(strike + ((bell * 7_919) % 5_000_000) - 2_500_000);
+    ringBell(w);
+    const m = w.market;
+    const clear = m.tape[0];
+    const cross = findCross(m.depthUp, m.depthDown, clear.fair);
+    assert.equal(clear.fair, fairCents(clear.oracle, strike, w.book.variance, closeTs * 1_000 - w.ts * 1_000));
+    assert.equal(clear.price, cross?.price ?? clear.fair);
+    assert.equal(clear.volume, cross?.volume ?? 0);
+    traded += clear.volume;
+    traders.forEach((k) => w.sync(k));
+  }
+  assert.ok(traded > 0);
 });

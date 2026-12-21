@@ -1,4 +1,10 @@
-import { type AccountMeta, PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.js";
+import {
+  type AccountMeta,
+  PublicKey,
+  SYSVAR_INSTRUCTIONS_PUBKEY,
+  SystemProgram,
+  TransactionInstruction,
+} from "@solana/web3.js";
 import { Buffer } from "buffer";
 import type { Params } from "./accounts.ts";
 import * as c from "./constants.ts";
@@ -10,6 +16,7 @@ const DISCRIMINATORS = {
   delegate_market: [223, 125, 110, 148, 99, 176, 143, 72],
   delegate_seat: [53, 85, 50, 81, 161, 68, 71, 212],
   deposit: [242, 35, 198, 137, 82, 225, 242, 182],
+  fund_market: [173, 177, 32, 57, 20, 248, 119, 160],
   exit: [234, 32, 12, 71, 126, 5, 219, 160],
   init_exchange: [191, 109, 156, 31, 0, 83, 194, 56],
   init_market: [33, 253, 15, 116, 89, 25, 127, 236],
@@ -135,6 +142,22 @@ export const claim = (admin: PublicKey, mint: PublicKey, wallet: PublicKey, id: 
     u64(house),
   );
 
+export const fundMarket = (admin: PublicKey, mint: PublicKey, id: number, house: number, reserve: number) =>
+  ix(
+    "fund_market",
+    [
+      signer(admin),
+      ro(c.exchangePda()),
+      rw(mint),
+      rw(c.ataFor(mint, c.exchangePda())),
+      rw(c.marketPda(id)),
+      rw(c.bookPda(id)),
+      token,
+    ],
+    u64(house),
+    u64(reserve),
+  );
+
 // Seats, on Solana
 
 export const openSeat = (sponsor: PublicKey, owner: PublicKey, mint: PublicKey, session: PublicKey, expires: number) =>
@@ -254,6 +277,19 @@ export const startHeartbeat = (admin: PublicKey, id: number, oracle: PublicKey, 
     ],
     u64(everySlots),
   );
+
+/**
+ * Sets off the stored heartbeat by hand. Hydra lets anyone do this and requires the scheduled
+ * instruction to follow. A cranker that had dropped the market picks it up again from here.
+ */
+export const wake = (cranker: PublicKey, id: number, oracle: PublicKey) => [
+  new TransactionInstruction({
+    programId: c.HYDRA_PROGRAM,
+    keys: [rw(c.crankPda(c.marketPda(id))), payer(cranker), ro(SYSVAR_INSTRUCTIONS_PUBKEY)],
+    data: Buffer.from([1]),
+  }),
+  tick(id, oracle),
+];
 
 export const configure = (admin: PublicKey, id: number, p: Params, halted: boolean) =>
   ix("configure", [signer(admin), rw(c.marketPda(id))], params(p), u8(halted ? 1 : 0));

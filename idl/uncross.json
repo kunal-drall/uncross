@@ -920,6 +920,88 @@
       "args": []
     },
     {
+      "name": "fund_market",
+      "discriminator": [
+        173,
+        177,
+        32,
+        57,
+        20,
+        248,
+        119,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "exchange",
+            "market"
+          ]
+        },
+        {
+          "name": "exchange",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "exchange"
+          ]
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "book",
+          "writable": true,
+          "relations": [
+            "market"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "house",
+          "type": "u64"
+        },
+        {
+          "name": "reserve",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "init_exchange",
       "discriminator": [
         191,
@@ -2379,7 +2461,7 @@
           {
             "name": "at_lock",
             "docs": [
-              "The final batch rings at the lock, not at its random slot."
+              "The lock came before the bell, so this batch was handed back without trading."
             ],
             "type": "u8"
           },

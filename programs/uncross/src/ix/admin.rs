@@ -170,6 +170,33 @@ pub fn retire_market(ctx: Context<RetireMarket>) -> Result<()> {
     Ok(())
 }
 
+/// Adds test money to a market that is back on Solana, for the house and for refills.
+pub fn fund_market(ctx: Context<FundMarket>, house: u64, reserve: u64) -> Result<()> {
+    let x = &ctx.accounts.exchange;
+    require!(x.faucet > 0, UncrossError::FaucetOff);
+    let total = house.checked_add(reserve).ok_or(UncrossError::Overflow)?;
+    {
+        let (mut m, mut b) = (ctx.accounts.market.load_mut()?, ctx.accounts.book.load_mut()?);
+        b.house_cash = b.house_cash.checked_add(house).ok_or(UncrossError::Overflow)?;
+        b.reserve = b.reserve.checked_add(reserve).ok_or(UncrossError::Overflow)?;
+        b.total_in = b.total_in.checked_add(total).ok_or(UncrossError::Overflow)?;
+        m.house_equity = b.house_cash;
+        b.check_solvent()?;
+    }
+    mint_to(
+        CpiContext::new_with_signer(
+            ctx.accounts.token_program.to_account_info(),
+            MintTo {
+                mint: ctx.accounts.mint.to_account_info(),
+                to: ctx.accounts.vault.to_account_info(),
+                authority: x.to_account_info(),
+            },
+            &[&[EXCHANGE_SEED, &[x.bump]]],
+        ),
+        total,
+    )
+}
+
 /// Pays out collected fees, and optionally house money, from a retired market.
 pub fn claim(ctx: Context<Claim>, house: u64) -> Result<()> {
     let amount = {
@@ -263,6 +290,22 @@ pub struct RetireMarket<'info> {
     #[account(mut)]
     pub book: AccountLoader<'info, Book>,
     pub access: Access<'info>,
+}
+
+#[derive(Accounts)]
+pub struct FundMarket<'info> {
+    pub admin: Signer<'info>,
+    #[account(seeds = [EXCHANGE_SEED], bump = exchange.bump, has_one = admin, has_one = mint, has_one = vault)]
+    pub exchange: Account<'info, Exchange>,
+    #[account(mut)]
+    pub mint: Account<'info, Mint>,
+    #[account(mut)]
+    pub vault: Account<'info, TokenAccount>,
+    #[account(mut, has_one = admin, has_one = book @ UncrossError::WrongAccount)]
+    pub market: AccountLoader<'info, Market>,
+    #[account(mut)]
+    pub book: AccountLoader<'info, Book>,
+    pub token_program: Program<'info, Token>,
 }
 
 #[derive(Accounts)]

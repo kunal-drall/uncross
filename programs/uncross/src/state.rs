@@ -160,7 +160,7 @@ pub struct Clear {
     pub orders: u16,
     pub price: u8,
     pub fair: u8,
-    /// The final batch rings at the lock, not at its random slot.
+    /// The lock came before the bell, so this batch was handed back without trading.
     pub at_lock: u8,
     pub _pad: [u8; 5],
 }
