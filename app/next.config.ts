@@ -10,7 +10,7 @@ const headers = [
 const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
-  serverExternalPackages: ["@magicblock-labs/ephemeral-rollups-sdk", "@phala/dcap-qvl"],
+  serverExternalPackages: ["@phala/dcap-qvl"],
   headers: async () => [{ source: "/:path*", headers }],
 };
 

@@ -24,6 +24,8 @@ export class LiveMarket {
   market: Market | null = null;
   ticks: Tick[] = [];
   status: Status = "connecting";
+  /** The last batch that traded. The market only keeps the orders of its latest batch. */
+  lastCross: { bell: Clear; up: number[]; down: number[] } | null = null;
   slotMs = 10.5;
 
   private slot = 0;
@@ -161,6 +163,8 @@ export class LiveMarket {
     if (key === this.changeKey) return;
     this.changeKey = key;
     this.market = m;
+    const bell = m.tape[0];
+    if (bell?.volume > 0 && bell.serial === m.serial) this.lastCross = { bell, up: m.depthUp, down: m.depthDown };
     this.marketListeners.forEach((f) => f());
     if (before && m.serial > before.serial && m.tape[0]) this.bellListeners.forEach((f) => f(m.tape[0], m));
   }

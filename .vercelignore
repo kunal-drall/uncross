@@ -1,0 +1,12 @@
+target
+.toolchain
+.keys
+.env*
+!app/.env.example
+._*
+programs
+tests
+scripts
+idl
+video
+pitch

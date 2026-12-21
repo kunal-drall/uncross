@@ -1,16 +1,15 @@
-import { TEE_URL } from "@/lib/uncross/constants.ts";
+import { attest } from "@/lib/attest.ts";
 
 export const maxDuration = 30;
-export const revalidate = 600;
+export const dynamic = "force-dynamic";
 
-/** Asks the enclave to prove it is a genuine Intel TDX machine, and checks the proof here. */
 export async function GET() {
   try {
-    const { verifyTeeIntegrity } = (await import("@magicblock-labs/ephemeral-rollups-sdk")) as any;
-    const result = await verifyTeeIntegrity(TEE_URL);
-    return Response.json({ ok: result !== false, checkedAt: Date.now() });
+    // Checking takes a few seconds, so visitors within ten minutes of each other share one.
+    const headers = { "cache-control": "public, s-maxage=600" };
+    return Response.json({ ok: true, checkedAt: Date.now(), ...(await attest()) }, { headers });
   } catch (error) {
     console.error("attestation", error);
-    return Response.json({ ok: false, checkedAt: Date.now() });
+    return Response.json({ ok: false, checkedAt: Date.now() }, { headers: { "cache-control": "no-store" } });
   }
 }

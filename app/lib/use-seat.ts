@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveMarket } from "./live.ts";
 import { useMarket } from "./live.ts";
 import type { Fill } from "./stage.ts";
@@ -15,42 +15,45 @@ export function useSeatSync(live: LiveMarket, id: number): Fill[] {
   const market = useMarket(live);
   const { stage, seat } = useTrader();
   const view = seat?.views[id];
+  const [fills, setFills] = useState<(Fill & { market: number })[]>([]);
   const syncing = useRef(false);
-  /** The round this seat was last brought up to date in. */
-  const syncedRound = useRef(0);
-  const [fills, setFills] = useState<Fill[]>([]);
-  const lastSerial = useRef(-1);
+  const memory = useRef<Record<number, { bell: number; round: number; fill: number }>>({});
+  const known = (memory.current[id] ??= { bell: -1, round: 0, fill: -1 });
 
   const open = !!seat && (seat.openMask & (1 << id)) !== 0;
-  const cleared = !!view && view.orderQty > 0 && market?.sealedOrders === 0;
-  const settled = open && !!market && (market.phase === Phase.Idle || syncedRound.current < market.round);
-  const due = stage === "ready" && !!market && (cleared || settled);
+  const waiting = !!view && view.orderQty > 0;
+  const { serial, round, phase } = market ?? { serial: -1, round: 0, phase: Phase.Idle };
+
+  // One copy after every bell that had an order in it, and one after every round with a position.
+  const due =
+    stage === "ready" &&
+    !!market &&
+    ((waiting && known.bell !== serial) || (open && (phase === Phase.Idle || known.round < round)));
 
   useEffect(() => {
     if (!due || syncing.current) return;
-    const round = live.market!.round;
     syncing.current = true;
     trader
       .sync(id)
       .then(trader.refresh)
-      .then(() => void (syncedRound.current = round))
+      .then(() => Object.assign(memory.current[id], { bell: serial, round }))
       .catch(() => {})
       .finally(() => void (syncing.current = false));
-  }, [due, live, id, market?.serial, market?.phase]);
+  }, [due, id, serial, round, phase]);
 
   useEffect(() => {
     if (!view || !market) return;
-    if (lastSerial.current === -1 || view.fillSerial === lastSerial.current) {
-      lastSerial.current = view.fillSerial;
-      return;
-    }
+    const seen = memory.current[id];
+    if (seen.fill === -1) seen.fill = view.fillSerial;
+    if (seen.fill === view.fillSerial) return;
     const bell = market.tape.find((t) => t.serial === view.fillSerial);
     if (!bell) return;
-    lastSerial.current = view.fillSerial;
+    seen.fill = view.fillSerial;
     if (view.fillQty === 0) return;
     const { fillPrice: price, fillSide: side, fillQty: qty } = view;
-    setFills((f) => [...f.slice(-40), { ts: bell.ts, oracle: bell.oracle, round: bell.round, price, side, qty }]);
-  }, [view, market]);
+    const fill = { market: id, ts: bell.ts, oracle: bell.oracle, round: bell.round, price, side, qty };
+    setFills((f) => [...f.slice(-40), fill]);
+  }, [id, view, market]);
 
   useEffect(() => {
     if (stage !== "ready") return;
@@ -58,5 +61,5 @@ export function useSeatSync(live: LiveMarket, id: number): Fill[] {
     return () => clearInterval(timer);
   }, [stage]);
 
-  return fills;
+  return useMemo(() => fills.filter((f) => f.market === id), [fills, id]);
 }

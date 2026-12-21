@@ -2,6 +2,7 @@
   "name": "uncross",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "engines": {
     "node": ">=22.18"
   },
@@ -9,19 +10,25 @@
     "build:program": "cargo build-sbf --arch v3 --tools-version v1.57 --manifest-path programs/uncross/Cargo.toml --sbf-out-dir target/deploy",
     "test:program": "cargo test -p uncross",
     "test:svm": "node --test tests/*.test.ts",
-    "test": "npm run test:program && npm run test:svm"
+    "test": "npm run test:program && npm run test:svm",
+    "setup": "node scripts/setup.ts",
+    "bots": "node scripts/bots.ts",
+    "typecheck": "tsc -p . && tsc -p app --noEmit"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.99.0",
+    "bs58": "^6.0.0",
+    "tweetnacl": "^1.0.3",
+    "buffer": "^6.0.3"
   },
   "devDependencies": {
     "@coral-xyz/anchor": "^0.32.1",
     "@magicblock-labs/ephemeral-rollups-sdk": "^0.18.3",
     "@solana/kit": "^8.7.0",
     "@solana/spl-token": "^0.4.15",
-    "@solana/web3.js": "^1.99.0",
     "@types/node": "^26.6.12",
-    "bs58": "^6.0.0",
     "litesvm": "^1.6.4",
     "playwright": "^1.66.1",
-    "tweetnacl": "^1.0.3",
     "typescript": "^5.9.3"
   }
 }

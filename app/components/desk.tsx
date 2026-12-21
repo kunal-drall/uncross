@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { strike } from "@/lib/bell-sound.ts";
-import { signedUsd, usd } from "@/lib/format.ts";
+import { plural, signedUsd, usd } from "@/lib/format.ts";
 import { liveMarket, useMarket } from "@/lib/live.ts";
 import { MARKETS } from "@/lib/markets.ts";
 import { trader, useTrader } from "@/lib/trader.ts";
@@ -40,7 +40,7 @@ export function Desk() {
   const open = view && market ? (view.up * market.lastPrice + view.down * (100 - market.lastPrice)) * CENT : 0;
   const held = seat ? heldInOrders(seat.views) : 0;
   const total = seat ? seat.balance + open + held : 0;
-  const bell = market?.tape[0];
+  const crossed = live.lastCross;
 
   return (
     <div className="desk-page">
@@ -94,24 +94,24 @@ export function Desk() {
       <section className="under">
         <div>
           <h2>The last bell</h2>
-          {market && bell ? (
+          {crossed ? (
             <>
               <p className="lede">
-                {bell.volume > 0
-                  ? `${bell.orders} sealed ${bell.orders === 1 ? "order" : "orders"} opened together and met the house at ${bell.price}¢.`
-                  : bell.orders > 0
-                    ? "The two sides didn't meet, so nobody traded."
-                    : "Nobody had an order in, so the bell passed quietly."}
+                {plural(crossed.bell.orders, "sealed order")} opened together. Everyone who traded paid{" "}
+                {crossed.bell.price}¢ for up or {100 - crossed.bell.price}¢ for down.
               </p>
               <CrossChart
-                up={market.depthUp}
-                down={market.depthDown}
-                cross={bell.volume > 0 ? { price: bell.price, volume: bell.volume } : null}
-                bell={bell.serial}
+                up={crossed.up}
+                down={crossed.down}
+                cross={crossed.bell}
+                bell={crossed.bell.serial}
               />
+              <p className="small">
+                Includes the house, and six practice bots we run so batches aren&apos;t empty. They see what you see.
+              </p>
             </>
           ) : (
-            <p className="lede">Waiting for the first bell.</p>
+            <p className="lede">Waiting for a batch with a trade in it.</p>
           )}
         </div>
         <div>

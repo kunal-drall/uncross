@@ -56,7 +56,7 @@ export function runStage(canvas: HTMLCanvasElement, live: LiveMarket, options: S
     const ease = (from: number, to: number, ms: number) => (calm ? to : from + (to - from) * (1 - Math.exp(-dt / ms)));
 
     const wide = width > 640;
-    const left = options.compact || !wide ? 0 : 236;
+    const left = options.compact ? 0 : wide ? 236 : Math.min(142, width * 0.36);
     const right = width - (wide ? 104 : 74);
     const track = wide ? 44 : 34;
     const bottom = height - track;

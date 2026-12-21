@@ -62,19 +62,25 @@ export function SeatDesk() {
   }
 
   const back = stage === "left" && seat;
+  const owed = back && seat.balance > 0;
   return (
     <div className="ticket desk">
-      <h2>{back ? "You've cashed out" : "Take a seat"}</h2>
+      <h2>{owed ? "Your seat is back on Solana" : back ? "You've cashed out" : "Take a seat"}</h2>
       <p>
         {back
           ? seat.balance > 0
-            ? `${usd(seat.balance)} is still in your seat on Solana.`
+            ? `It holds ${usd(seat.balance)}. Take it to the table, or move it to your own token account.`
             : "Your balance is in your own token account on Solana devnet. Your seat is still yours."
           : "You get 1,000 test dollars. There's nothing to install, and we pay the network fees."}
       </p>
       <button type="button" className="primary" onClick={() => void trader.open()}>
         {back ? "Come back to the table" : "Start trading"}
       </button>
+      {owed && (
+        <button type="button" className="quiet" onClick={() => void trader.withdraw()}>
+          Move it to my account
+        </button>
+      )}
       {!back && wallets.length > 0 && (
         <div className="wallets">
           <p>Or keep the seat in your own wallet:</p>

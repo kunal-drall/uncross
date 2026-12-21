@@ -49,6 +49,11 @@ function OrderForm(props: {
   const { live, info, market, open, view, balance, side, onSide } = props;
   const [picked, setPicked] = useState<number | null>(null);
   const [qty, setQty] = useState(25);
+  const [other, setOther] = useState("");
+  const choose = (n: number, typed: string) => {
+    setQty(n);
+    setOther(typed);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -129,15 +134,19 @@ function OrderForm(props: {
         <label htmlFor="qty">Shares</label>
         <div className="sizes">
           {SIZES.map((n) => (
-            <button key={n} type="button" aria-pressed={qty === n} onClick={() => setQty(n)}>
+            <button key={n} type="button" aria-pressed={!other && qty === n} onClick={() => choose(n, "")}>
               {n}
             </button>
           ))}
           <input
             id="qty"
             inputMode="numeric"
-            value={qty || ""}
-            onChange={(e) => setQty(clamp(Number(e.target.value.replace(/\D/g, "")) || 0, 0, 100_000))}
+            placeholder="Other"
+            value={other}
+            onChange={(e) => {
+              const typed = e.target.value.replace(/\D/g, "").slice(0, 6);
+              choose(clamp(Number(typed), 0, 100_000), typed);
+            }}
           />
         </div>
       </div>

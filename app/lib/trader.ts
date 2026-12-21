@@ -39,6 +39,8 @@ export class Trader {
   private wallet: Wallet | null = null;
   private hash = { value: "", at: 0 };
   private unsubscribe = () => {};
+  /** The seat's account is on Solana, not on the rollup. */
+  private home = false;
   private loggingIn: ReturnType<typeof login> | null = null;
   private sends = 0;
 
@@ -111,6 +113,7 @@ export class Trader {
   /** Logs in to the enclave, seals the seat if it isn't yet, and starts listening to it. */
   private async enter() {
     const [session, seat] = [this.session!, seatPda(this.owner!)];
+    this.home = false;
     this.set({ stage: this.state.stage === "restoring" ? "restoring" : "sealing" });
     const { token } = await (this.loggingIn ?? login(session)).catch(() => login(session));
     this.loggingIn = null;
@@ -176,15 +179,26 @@ export class Trader {
         const account = await this.base.getAccountInfo(seatPda(this.owner!));
         return account?.owner.equals(PROGRAM_ID) ? account : null;
       }, 60);
-      this.set({ stage: "left", seat: decodeSeat(back.data) });
-      if (balance > 0) await this.sponsored("withdraw", {});
-      const paid = await this.base.getAccountInfo(seatPda(this.owner));
-      this.set({ seat: decodeSeat(paid!.data) });
+      this.home = true;
+      this.set({ seat: decodeSeat(back.data) });
+      if (balance > 0) await this.payOut();
+      this.set({ stage: "left" });
     } catch (e) {
-      const stage = this.state.stage === "left" ? "left" : "ready";
-      if (stage === "ready") await this.enter().catch(() => {});
-      this.set({ stage, error: explain(e) });
+      if (!this.home) await this.enter().catch(() => {});
+      this.set({ stage: this.home ? "left" : "ready", error: explain(e) });
     }
+  };
+
+  /** Moves whatever is in the seat on Solana into the owner's own token account. */
+  private async payOut() {
+    await this.sponsored("withdraw", {});
+    const paid = await this.base.getAccountInfo(seatPda(this.owner!));
+    this.set({ seat: decodeSeat(paid!.data) });
+  }
+  withdraw = async () => {
+    this.set({ stage: "leaving", error: null });
+    await this.payOut().catch((e) => this.set({ error: explain(e) }));
+    this.set({ stage: "left" });
   };
 
   /** Our server pays the network fee and co-signs. It can't change what the owner signs. */
