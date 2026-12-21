@@ -75,7 +75,9 @@ export function runStage(canvas: HTMLCanvasElement, live: LiveMarket, options: S
     const final = settled ? settled.close : tick.price;
     shown = shown === 0 || Math.abs(shown - final) / final > 0.01 ? final : ease(shown, final, 90);
 
-    const path = live.ticks.filter((t) => t.ms >= open - 400 && t.ms <= close + 400);
+    // Start from the last price before the round opened, so the line has no gap at its left edge.
+    const first = live.ticks.findLastIndex((t) => t.ms <= open);
+    const path = live.ticks.slice(Math.max(first, 0)).filter((t) => t.ms <= close + 400);
     const swing = Math.max(m.strike * 0.0002, ...path.map((t) => Math.abs(t.price - m.strike)), Math.abs(shown - m.strike));
     range = range === 0 ? swing * 1.35 : ease(range, swing * 1.35, 260);
     const target = settled
@@ -130,7 +132,7 @@ export function runStage(canvas: HTMLCanvasElement, live: LiveMarket, options: S
     // The price.
     if (path.length > 0) {
       ctx.beginPath();
-      path.forEach((t, i) => (i ? ctx.lineTo(x(t.ms), y(t.price)) : ctx.moveTo(x(Math.max(t.ms, open)), y(t.price))));
+      for (const t of path) ctx.lineTo(x(Math.max(t.ms, open)), y(t.price));
       const headX = x(settled ? close : clamp(now, open, close));
       ctx.lineTo(headX, y(shown));
       ctx.strokeStyle = INK;
