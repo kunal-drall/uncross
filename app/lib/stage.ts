@@ -138,7 +138,10 @@ export function runStage(canvas: HTMLCanvasElement, live: LiveMarket, options: S
       ctx.strokeStyle = INK;
       ctx.lineWidth = wide ? 3 : 2.5;
       ctx.lineJoin = ctx.lineCap = "round";
+      // The result is written over the line once the round is settled.
+      if (settled) ctx.globalAlpha = 0.28;
       ctx.stroke();
+      ctx.globalAlpha = 1;
 
       // Your own fills, where they happened.
       for (const f of options.fills()) {

@@ -18,3 +18,4 @@ video/raw/
 .cargo/
 .toolchain/
 app/AGENTS.md
+.video/
