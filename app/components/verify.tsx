@@ -93,7 +93,7 @@ export function VerifyBells() {
   );
 }
 
-type Attestation = { ok: boolean; checkedAt: number; status?: string; measurement?: string };
+type Attestation = { ok: boolean; checkedAt: number; status?: string; measurement?: string; reason?: string };
 
 export function Attest() {
   const [answer, setAnswer] = useState<Attestation | null>(null);
@@ -115,6 +115,7 @@ export function Attest() {
             {answer.ok ? "Genuine Intel TDX hardware" : "The check didn't pass or didn't finish. Try again in a minute."}
           </p>
         )}
+        {answer?.reason && <p className="small">{answer.reason}</p>}
         {answer?.ok && (
           <dl className="sums attest">
             <div>

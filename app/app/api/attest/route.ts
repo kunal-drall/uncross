@@ -10,6 +10,7 @@ export async function GET() {
     return Response.json({ ok: true, checkedAt: Date.now(), ...(await attest()) }, { headers });
   } catch (error) {
     console.error("attestation", error);
-    return Response.json({ ok: false, checkedAt: Date.now() }, { headers: { "cache-control": "no-store" } });
+    const reason = error instanceof Error ? error.message.split("\n")[0].slice(0, 200) : "Unknown error";
+    return Response.json({ ok: false, checkedAt: Date.now(), reason }, { headers: { "cache-control": "no-store" } });
   }
 }
