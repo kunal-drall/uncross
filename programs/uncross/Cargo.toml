@@ -1,0 +1,34 @@
+[package]
+name = "uncross"
+version = "0.1.0"
+description = "Sealed-batch micro-markets: everyone in the batch trades at one price."
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "uncross"
+
+[features]
+# The IDL ships in the repo. Leaving its handlers off chain saves rent.
+default = ["no-idl", "no-log-ix-name"]
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "anchor-spl/token_2022", "anchor-spl/token_2022_extensions"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = { version = "0.32.1", features = ["init-if-needed"] }
+anchor-spl = { version = "0.32.1", default-features = false, features = ["token", "associated_token"] }
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
+ephemeral-rollups-sdk = { version = "=0.18.3", features = ["anchor-compat", "access-control", "vrf"] }
+# Only its wire encoder; its CPI helpers target a newer Solana SDK than Anchor 0.32 uses.
+hydra-api = { version = "0.2.2", default-features = false }
+solana-sha256-hasher = { version = "2", features = ["sha2"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
