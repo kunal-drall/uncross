@@ -1,9 +1,10 @@
 import { Keypair, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { createInitializeMint2Instruction, MINT_SIZE, TOKEN_PROGRAM_ID, AccountLayout } from "@solana/spl-token";
-import { FailedTransactionMetadata, LiteSVM, type TransactionMetadata } from "litesvm";
+import { FailedTransactionMetadata, type TransactionMetadata } from "litesvm";
 import { decodeBook, decodeMarket, decodeSeat, type Params } from "../app/lib/uncross/accounts.ts";
 import * as c from "../app/lib/uncross/constants.ts";
 import * as ix from "../app/lib/uncross/instructions.ts";
+import { Vm } from "./vm.ts";
 
 export const ORACLE = new PublicKey("ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu");
 export const FAUCET = 1_000 * c.DOLLAR;
@@ -24,7 +25,7 @@ export const PARAMS: Params = {
 
 /** The real program binary in a local VM. Delegation is skipped, so both layers' instructions run here. */
 export class World {
-  svm = new LiteSVM();
+  vm = new Vm();
   admin = Keypair.generate();
   mint = Keypair.generate();
   ts = 1_797_871_000;
@@ -32,11 +33,11 @@ export class World {
   price = 5_757_239_031;
 
   constructor() {
-    this.svm.addProgramFromFile(c.PROGRAM_ID, "target/deploy/uncross.so");
+    this.vm.addProgram(c.PROGRAM_ID, "target/deploy/uncross.so");
     // Anchor only checks that something executable lives there. No test calls it.
     for (const id of [c.VRF_PROGRAM, c.PERMISSION_PROGRAM, c.MAGIC_PROGRAM])
-      this.svm.addProgramFromFile(id, "target/deploy/uncross.so");
-    this.svm.airdrop(this.admin.publicKey, 1_000_000_000_000n);
+      this.vm.addProgram(id, "target/deploy/uncross.so");
+    this.vm.airdrop(this.admin.publicKey, 1_000_000_000_000n);
     this.clock();
     this.ok(
       [
@@ -44,7 +45,7 @@ export class World {
           fromPubkey: this.admin.publicKey,
           newAccountPubkey: this.mint.publicKey,
           space: MINT_SIZE,
-          lamports: Number(this.svm.minimumBalanceForRentExemption(BigInt(MINT_SIZE))),
+          lamports: Number(this.vm.rent(MINT_SIZE)),
           programId: TOKEN_PROGRAM_ID,
         }),
         createInitializeMint2Instruction(this.mint.publicKey, 6, c.exchangePda(), null),
@@ -79,19 +80,16 @@ export class World {
   }
 
   poke(key: PublicKey, edit: (d: Buffer) => void) {
-    const account = this.svm.getAccount(key)!;
+    const account = this.vm.get(key)!;
     const data = Buffer.from(account.data);
     edit(data);
-    this.svm.setAccount(key, { ...account, data });
+    this.vm.set(key, { ...account, data });
   }
 
   clock(secs = 0, slots = 0) {
     this.ts += secs;
     this.slot += slots;
-    const clock = this.svm.getClock();
-    clock.unixTimestamp = BigInt(this.ts);
-    clock.slot = BigInt(this.slot);
-    this.svm.setClock(clock);
+    this.vm.setClock(this.ts, this.slot);
     this.oracle();
   }
 
@@ -104,17 +102,15 @@ export class World {
     data.writeBigInt64LE(BigInt(this.ts), 93);
     data.writeBigInt64LE(1n, 125);
     data.writeBigInt64LE(BigInt(this.ts) * 1000n, 133);
-    this.svm.setAccount(ORACLE, { data, owner, lamports: 10_000_000, executable: false, rentEpoch: 0 });
+    this.vm.set(ORACLE, { data, owner, lamports: 10_000_000n });
   }
 
   send(ixs: TransactionInstruction[], signers: Keypair[], payer = this.admin) {
     const tx = new Transaction().add(...ixs);
-    tx.recentBlockhash = this.svm.latestBlockhash();
+    tx.recentBlockhash = this.vm.blockhash();
     tx.feePayer = payer.publicKey;
     tx.sign(payer, ...signers.filter((s) => !s.publicKey.equals(payer.publicKey)));
-    const result = this.svm.sendTransaction(tx);
-    this.svm.expireBlockhash();
-    return result;
+    return this.vm.send(tx);
   }
 
   ok(ixs: TransactionInstruction[], signers: Keypair[] = []): TransactionMetadata {
@@ -156,14 +152,14 @@ export class World {
   sync = (owner: Keypair) => this.ok([ix.syncSeat(owner.publicKey, 0)]);
 
   get market() {
-    return decodeMarket(this.svm.getAccount(c.marketPda(0))!.data);
+    return decodeMarket(this.vm.get(c.marketPda(0))!.data);
   }
   get book() {
-    return decodeBook(this.svm.getAccount(c.bookPda(0))!.data);
+    return decodeBook(this.vm.get(c.bookPda(0))!.data);
   }
-  seat = (owner: Keypair) => decodeSeat(this.svm.getAccount(c.seatPda(owner.publicKey))!.data);
+  seat = (owner: Keypair) => decodeSeat(this.vm.get(c.seatPda(owner.publicKey))!.data);
   tokens = (key: PublicKey) => {
-    const a = this.svm.getAccount(key);
+    const a = this.vm.get(key);
     return a ? Number(AccountLayout.decode(a.data).amount) : 0;
   };
   get vault() {

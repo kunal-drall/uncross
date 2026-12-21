@@ -157,7 +157,7 @@ test("money can't be conjured: over-orders, early refills, forged randomness, fa
   w.oracle(w.price);
 
   const other = Keypair.generate();
-  w.svm.airdrop(other.publicKey, 10_000_000_000n);
+  w.vm.airdrop(other.publicKey, 10_000_000_000n);
   assert.equal(w.fails([ix.configure(other.publicKey, 0, PARAMS, true)], [other]), Err.NotAuthorized);
   assert.equal(
     w.fails([ix.configure(w.admin.publicKey, 0, { ...PARAMS, halfSpread: 5 }, false)]),
@@ -237,7 +237,7 @@ test("the hand-written decoders agree with Anchor's", () => {
                   .filter(([k]) => !k.startsWith("_"))
                   .map(([k, x]) => [k.replace(/_([a-z])/g, (_, l) => l.toUpperCase()), plain(x)]),
               );
-  const raw = (key: any) => Buffer.from(w.svm.getAccount(key)!.data);
+  const raw = (key: any) => Buffer.from(w.vm.get(key)!.data);
   assert.deepEqual(plain(w.seat(a)), plain(coder.accounts.decode("Seat", raw(c.seatPda(a.publicKey)))));
   assert.deepEqual(plain(w.book), plain(coder.accounts.decode("Book", raw(c.bookPda(0)))));
   const { symbol: _s, tape, history: _h, tapeLen: _t, historyLen: _l, ...theirs } = plain(

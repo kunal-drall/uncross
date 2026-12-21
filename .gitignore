@@ -16,3 +16,4 @@ next-env.d.ts
 video/out/
 video/raw/
 .cargo/
+.toolchain/
