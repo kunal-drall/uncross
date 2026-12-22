@@ -8,6 +8,9 @@ Will SOL be higher a minute from now? You say the most you'd pay for *up* or *do
 
 Live on Solana devnet with three markets: SOL, BTC and ETH. The program is [`F5n1ViD1FE1PTuxBY5v4hsoc4VG1sfDLkCiFPtbFntpg`](https://explorer.solana.com/address/F5n1ViD1FE1PTuxBY5v4hsoc4VG1sfDLkCiFPtbFntpg?cluster=devnet).
 
+
+Pitch deck: [uncross-markets.vercel.app/uncross-pitch.pdf](https://uncross-markets.vercel.app/uncross-pitch.pdf)
+
 ## The problem
 
 On a short market, the price of a share is mostly a sum over the latest spot price. Whoever sees that price first can buy from whoever hasn't updated their quote yet. Makers lose that race over and over, so they quote wider or leave.
