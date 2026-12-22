@@ -136,3 +136,7 @@ input.plain-range::-moz-range-track { background: linear-gradient(90deg, var(--f
 }
 
 .attest { margin-top: 12px; min-width: min(420px, 80vw); }
+
+.demo-band { padding-top: clamp(28px, 3.4vw, 52px); }
+.demo-video { width: 100%; max-width: 1280px; aspect-ratio: 16 / 9; background: var(--ink); border: 1px solid var(--ink); display: block; }
+.band-note a { text-decoration: underline; text-underline-offset: 3px; }

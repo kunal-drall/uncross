@@ -9,7 +9,7 @@ Will SOL be higher a minute from now? You say the most you'd pay for *up* or *do
 Live on Solana devnet with three markets: SOL, BTC and ETH. The program is [`F5n1ViD1FE1PTuxBY5v4hsoc4VG1sfDLkCiFPtbFntpg`](https://explorer.solana.com/address/F5n1ViD1FE1PTuxBY5v4hsoc4VG1sfDLkCiFPtbFntpg?cluster=devnet).
 
 
-Pitch deck: [uncross-markets.vercel.app/uncross-pitch.pdf](https://uncross-markets.vercel.app/uncross-pitch.pdf)
+Demo video and pitch: [uncross-markets.vercel.app/demo](https://uncross-markets.vercel.app/demo) · Pitch deck: [uncross-markets.vercel.app/uncross-pitch.pdf](https://uncross-markets.vercel.app/uncross-pitch.pdf)
 
 ## The problem
 
