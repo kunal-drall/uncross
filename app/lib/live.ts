@@ -33,7 +33,10 @@ export class LiveMarket {
   private slotOrigin: { slot: number; at: number } | null = null;
   /** Smallest gap seen between a price being published and arriving. Corrects the visitor's clock. */
   private clockGap = Infinity;
+  /** When this browser last got news: a newer price or a later slot. Old messages don't count. */
   private heardAt = 0;
+  private pricedAt = 0;
+  private polling = false;
   private changeKey = "";
   private stop: (() => void) | null = null;
   private users = 0;
@@ -101,6 +104,9 @@ export class LiveMarket {
     this.heardAt = Date.now();
     void attempt();
 
+    const poll = setInterval(() => {
+      if (!document.hidden && Date.now() - this.pricedAt > 1_200) void this.poll();
+    }, 500);
     const watchdog = setInterval(() => {
       if (this.isLate() && !document.hidden) void this.ring().catch(() => {});
       const quiet = Date.now() - this.heardAt;
@@ -114,8 +120,26 @@ export class LiveMarket {
     this.stop = () => {
       cancelled = true;
       clearInterval(watchdog);
+      clearInterval(poll);
       close();
     };
+  }
+
+  /** A plain read of the market and its price, for when the subscription falls behind. */
+  private async poll() {
+    const connection = this.connection;
+    const m = this.market;
+    if (this.polling || !connection || !m) return;
+    this.polling = true;
+    try {
+      const { context, value } = await connection.getMultipleAccountsInfoAndContext([marketPda(this.id), m.oracle]);
+      if (value[1]) this.acceptPrice(decodeOracle(value[1].data));
+      if (value[0]) this.accept(decodeMarket(value[0].data), context.slot);
+    } catch {
+      // The watchdog reconnects if this keeps failing.
+    } finally {
+      this.polling = false;
+    }
   }
 
   /** Something was due a while ago and hasn't happened. */
@@ -146,9 +170,9 @@ export class LiveMarket {
   }
 
   private accept(m: Market, slot: number) {
-    this.heardAt = Date.now();
     const at = performance.now();
     if (slot > this.slot) {
+      this.heardAt = Date.now();
       this.slot = slot;
       this.slotSeenAt = at;
       if (!this.slotOrigin) this.slotOrigin = { slot, at };
@@ -171,8 +195,8 @@ export class LiveMarket {
 
   private acceptPrice(p: Tick) {
     const last = this.ticks.at(-1);
-    this.heardAt = Date.now();
     if (last && p.ms <= last.ms) return;
+    this.heardAt = this.pricedAt = Date.now();
     this.clockGap = Math.min(this.clockGap, Date.now() - p.ms);
     this.ticks.push(p);
     if (this.ticks[0].ms < p.ms - KEEP_MS * 1.2) this.ticks = this.ticks.filter((t) => t.ms > p.ms - KEEP_MS);
